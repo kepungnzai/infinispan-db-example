@@ -1,0 +1,105 @@
+<infinispan
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="urn:infinispan:config:15.0 https://infinispan.org/schemas/infinispan-config-15.0.xsd
+                            urn:infinispan:server:15.0 https://infinispan.org/schemas/infinispan-server-15.0.xsd"
+      xmlns="urn:infinispan:config:15.0"
+      xmlns:server="urn:infinispan:server:15.0">
+
+   <cache-container name="default" statistics="true">
+      <transport cluster="${infinispan.cluster.name:cluster}" stack="${infinispan.cluster.stack:tcp}" node-name="${infinispan.node.name:}"/>
+      <security>
+         <authorization/>
+      </security>
+   </cache-container>
+
+    <distributed-cache name="sessions" mode="SYNC">
+      <memory max-count="1999" when-full="REMOVE"/>
+      <expiration lifespan="30"/>          
+    </distributed-cache>
+
+    <distributed-cache name="jeremy" mode="SYNC">
+      <memory max-count="1999" when-full="REMOVE"/>
+      <expiration lifespan="30"/>
+       <encoding>
+          <value media-type="application/x-jboss-marshalling"/>
+      </encoding>
+      <persistence>
+    <query-jdbc-store xmlns="urn:infinispan:config:store:sql:15.0"
+                      dialect="POSTGRES"
+                      shared="true" key-columns="name">
+   <connection-pool driver="org.postgresql.Driver"
+                            connection-url="jdbc:postgresql://host.docker.internal:5432/postgres"
+                            username="keycloak"
+                            password="password"/>
+       <queries select-single="SELECT t1.name, t1.picture, t1.sex, t1.birthdate, t1.accepted_tos, t2.street, t2.city, t2.zip FROM Person t1 JOIN Address t2 ON t1.name = :name AND t2.name = :name"
+        select-all="SELECT t1.name, t1.picture, t1.sex, t1.birthdate, t1.accepted_tos, t2.street, t2.city, t2.zip FROM Person t1 JOIN Address t2 ON t1.name = t2.name"
+        delete-single="DELETE FROM Person t1 WHERE t1.name = :name; DELETE FROM Address t2 where t2.name = :name"
+        delete-all="DELETE FROM Person; DELETE FROM Address"
+        upsert="INSERT INTO Person (name,  picture, sex, birthdate, accepted_tos) VALUES (:name, :picture, :sex, :birthdate, :accepted_tos); INSERT INTO Address(name, street, city, zip) VALUES (:name, :street, :city, :zip)"
+        size="SELECT COUNT(*) FROM Person"
+      />
+      <schema message-name="Person"
+              package="com.example"
+              embedded-key="true"/>  
+   
+    </query-jdbc-store>
+  </persistence>
+    </distributed-cache>
+  
+   <server xmlns="urn:infinispan:server:15.0">
+      <interfaces>
+         <interface name="public">
+            <inet-address value="${infinispan.bind.address:127.0.0.1}"/>
+         </interface>
+      </interfaces>
+
+    <data-sources>
+     <!-- Defines a unique name for the datasource and JNDI name that you
+          reference in JDBC cache store configuration.
+          Enables statistics for the datasource, if required. -->
+     <data-source name="ds"
+                  jndi-name="jdbc/postgres"
+                  statistics="true">
+        <!-- Specifies the JDBC driver that creates connections. -->
+        <connection-factory driver="org.postgresql.Driver"
+                            url="jdbc:postgresql://localhost:5432/postgres"
+                            username="keycloak"
+                            password="password">
+           <!-- Sets optional JDBC driver-specific connection properties. -->
+           <connection-property name="name">value</connection-property>
+        </connection-factory>
+        <!-- Defines connection pool tuning properties. -->
+        <connection-pool initial-size="1"
+                         max-size="10"
+                         min-size="3"
+                         background-validation="1000"
+                         idle-removal="1"
+                         blocking-timeout="1000"
+                         leak-detection="10000"/>
+     </data-source>
+  </data-sources>
+      
+
+      <socket-bindings default-interface="public" port-offset="${infinispan.socket.binding.port-offset:0}">
+         <socket-binding name="default" port="${infinispan.bind.port:11222}"/>
+      </socket-bindings>
+
+      <security>
+         <security-realms>
+            <security-realm name="default">
+               <!-- Uncomment to enable TLS on the realm -->
+               <!-- server-identities>
+                  <ssl>
+                     <keystore path="server.pfx"
+                               password="password" alias="server"
+                               generate-self-signed-certificate-host="localhost"/>
+                  </ssl>
+               </server-identities-->
+               <properties-realm/>
+            </security-realm>
+         </security-realms>
+      </security>
+
+      <endpoints socket-binding="default" security-realm="default" />
+   </server>
+</infinispan>

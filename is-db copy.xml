@@ -1,0 +1,84 @@
+<infinispan
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="urn:infinispan:config:15.0 https://infinispan.org/schemas/infinispan-config-15.0.xsd
+                            urn:infinispan:server:15.0 https://infinispan.org/schemas/infinispan-server-15.0.xsd"
+      xmlns="urn:infinispan:config:15.0"
+      xmlns:server="urn:infinispan:server:15.0">
+
+   <cache-container name="default" statistics="true">
+      <transport cluster="${infinispan.cluster.name:cluster}" stack="${infinispan.cluster.stack:tcp}" node-name="${infinispan.node.name:}"/>
+      <security>
+         <authorization/>
+      </security>
+   </cache-container>
+
+    <distributed-cache name="sessions" mode="SYNC">
+      <memory max-count="1999" when-full="REMOVE"/>
+      <expiration lifespan="30"/>
+    </distributed-cache>
+
+    <distributed-cache name="test" mode="SYNC">
+      <memory max-count="1999" when-full="REMOVE"/>
+      <expiration lifespan="30"/>
+    </distributed-cache>
+
+
+   <server xmlns="urn:infinispan:server:15.0">
+      <interfaces>
+         <interface name="public">
+            <inet-address value="${infinispan.bind.address:127.0.0.1}"/>
+         </interface>
+      </interfaces>
+
+      <data-sources>
+     <!-- Defines a unique name for the datasource and JNDI name that you
+          reference in JDBC cache store configuration.
+          Enables statistics for the datasource, if required. -->
+     <data-source name="ds"
+                  jndi-name="jdbc/infinispan"
+                  statistics="true">
+        <!-- Specifies the JDBC driver that creates connections. -->
+        <connection-factory driver="org.postgresql.Driver"
+                            url="jdbc:postgresql://localhost:5432/infinispan"
+                            username="keycloak"
+                            password="keycloak">
+           <!-- Sets optional JDBC driver-specific connection properties. -->
+           <connection-property name="name"></connection-property>
+        </connection-factory>
+        <!-- Defines connection pool tuning properties. -->
+        <connection-pool initial-size="1"
+                         max-size="10"
+                         min-size="3"
+                         background-validation="1000"
+                         idle-removal="1"
+                         blocking-timeout="1000"
+                         leak-detection="10000"/>
+     </data-source>
+  </data-sources>       
+
+      <socket-bindings default-interface="public" port-offset="${infinispan.socket.binding.port-offset:0}">
+         <socket-binding name="default" port="${infinispan.bind.port:11222}"/>
+      </socket-bindings>
+
+      <security>
+         <security-realms>
+            <security-realm name="default">
+               <!-- Uncomment to enable TLS on the realm -->
+               <!-- server-identities>
+                  <ssl>
+                     <keystore path="server.pfx"
+                               password="password" alias="server"
+                               generate-self-signed-certificate-host="localhost"/>
+                  </ssl>
+               </server-identities-->
+               <properties-realm/>
+            </security-realm>
+         </security-realms>
+      </security>
+
+      <endpoints socket-binding="default" security-realm="default" />
+
+
+
+   </server>
+</infinispan>
